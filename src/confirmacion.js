@@ -1,4 +1,5 @@
 import { reactive } from 'vue';
+import { esRutaInterna } from './rutas.js';
 
 export const dialogoConfirmacion = reactive({
     visible: false,
@@ -35,13 +36,7 @@ function destinoInterno(url) {
 }
 
 function esNavegacionInterna(url) {
-    return (
-        url.origin === window.location.origin &&
-        (url.pathname === '/' ||
-            url.pathname === '/unidades' ||
-            url.pathname === '/solicitudes' ||
-            url.pathname.startsWith('/solicitudes/'))
-    );
+    return url.origin === window.location.origin && esRutaInterna(url.pathname);
 }
 
 function pedirSalida(destino) {

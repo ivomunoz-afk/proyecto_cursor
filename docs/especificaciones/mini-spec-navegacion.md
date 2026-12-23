@@ -3,12 +3,14 @@
 Las reglas comunes del laboratorio están en [`AGENTS.md`](../../AGENTS.md).
 
 ## Objetivo
-Organizar Inicio, Unidades y Solicitudes en una interfaz común.
+Organizar Inicio, Unidades, Solicitudes, Responsables e Historial en una interfaz común.
 
 ## Navegación
 - Inicio: /
 - Unidades: /unidades
-- Solicitudes: /solicitudes/{id}
+- Solicitudes: /solicitudes y /solicitudes/{id}
+- Responsables: /responsables
+- Historial: /historial
 - Permitir acceso directo, recarga y botones Atrás/Adelante.
 
 ## Estructura
@@ -25,7 +27,10 @@ Utiliza los siguientes archivos:
 - src/components/UnidadesPanel.vue Mantenedor extraído del componente actual
 - resources/js/pages/Welcome.vue Inicio
 - resources/js/pages/Unidades.vue Entrada Inertia de unidades
-- resources/js/pages/Solicitudes.vue Entrara Inertia de solicitudes 
+- resources/js/pages/Solicitudes.vue Entrada Inertia de solicitudes
+- resources/js/pages/Responsables.vue Entrada Inertia de responsables
+- resources/js/pages/Historial.vue Entrada Inertia de historial
+- src/rutas.js Registro único de rutas internas
 
 ## Inicio
 Mostrar una explicación breve y acceso a:

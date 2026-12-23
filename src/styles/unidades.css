@@ -264,23 +264,57 @@
 .solicitudes-fila {
     grid-template-columns:
         minmax(0, 0.8fr)
-        minmax(0, 1.4fr)
+        minmax(0, 1.1fr)
+        minmax(0, 1.3fr)
         minmax(0, 0.8fr)
         minmax(0, 0.8fr)
-        minmax(0, 1.2fr)
+        minmax(0, 1.1fr)
+        minmax(0, 1.1fr)
         minmax(0, 0.8fr);
 }
 
+.responsables-fila {
+    grid-template-columns:
+        minmax(0, 1.6fr)
+        minmax(0, 0.7fr)
+        minmax(0, 1.3fr);
+}
+
+.historial-fila {
+    grid-template-columns:
+        minmax(0, 1.1fr)
+        minmax(0, 0.9fr)
+        minmax(0, 1.4fr)
+        minmax(0, 1.1fr)
+        minmax(0, 1.1fr);
+}
+
+.solicitudes-panel,
+.historial-panel {
+    max-width: 1120px;
+}
+
+.historial-detalle {
+    margin-top: var(--espacio-3);
+}
+
+.historial-detalle h2 {
+    margin: 0 0 var(--espacio-2);
+}
+
 @media (max-width: 1099px) {
-    .solicitudes-fila.unidades-fila-encabezado {
+    .solicitudes-fila.unidades-fila-encabezado,
+    .historial-fila.unidades-fila-encabezado {
         display: none;
     }
 
-    .solicitudes-fila {
+    .solicitudes-fila,
+    .historial-fila {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .solicitudes-fila .unidades-dato {
+    .solicitudes-fila .unidades-dato,
+    .historial-fila .unidades-dato {
         display: block;
     }
 }
@@ -465,7 +499,9 @@
     }
 
     .unidades-fila,
-    .solicitudes-fila {
+    .solicitudes-fila,
+    .responsables-fila,
+    .historial-fila {
         grid-template-columns: minmax(0, 1fr);
     }
 

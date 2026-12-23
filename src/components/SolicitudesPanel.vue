@@ -8,13 +8,19 @@ import {
     crearSolicitud,
     listarSolicitudes,
 } from '../services/solicitudesApi.js';
+import { listarTodosLosResponsables } from '../services/responsablesApi.js';
 import { marcarCambiosPendientes, pedirConfirmacion } from '../confirmacion.js';
+import { etiquetaResponsable } from '../responsables.js';
 import { queryListado } from '../solicitudes.js';
 
 const props = defineProps({
     estadoInicial: {
         type: String,
         default: 'todas',
+    },
+    responsableInicial: {
+        type: String,
+        default: 'todos',
     },
     paginaInicial: {
         type: Number,
@@ -27,7 +33,9 @@ const props = defineProps({
 });
 
 const solicitudes = ref([]);
+const responsablesFiltro = ref([]);
 const filtroEstado = ref(props.estadoInicial);
+const filtroResponsable = ref(props.responsableInicial);
 const pagina = ref(props.paginaInicial);
 const porPagina = ref(props.porPaginaInicial);
 const meta = ref({
@@ -52,13 +60,14 @@ const listadoDeshabilitado = computed(() => cargando.value || guardando.value);
 const consulta = computed(() =>
     queryListado({
         estado: filtroEstado.value,
+        responsable: filtroResponsable.value,
         page: pagina.value,
         perPage: porPagina.value,
     }),
 );
 
 const mensajeVacio = computed(() =>
-    filtroEstado.value === 'todas'
+    filtroEstado.value === 'todas' && filtroResponsable.value === 'todos'
         ? 'No hay solicitudes.'
         : 'No hay coincidencias.',
 );
@@ -81,6 +90,7 @@ async function cargarListado() {
 
     const resultado = await listarSolicitudes({
         estado: filtroEstado.value,
+        responsable: filtroResponsable.value,
         page: pagina.value,
         perPage: porPagina.value,
     });
@@ -195,6 +205,7 @@ async function guardar(valores) {
     marcarCambiosPendientes(false);
     pagina.value = 1;
     filtroEstado.value = 'todas';
+    filtroResponsable.value = 'todos';
     sincronizarUrl();
     await cargarListado();
     guardando.value = false;
@@ -213,8 +224,17 @@ watch(hayCambiosSinGuardar, (hayCambios) => {
     marcarCambiosPendientes(hayCambios);
 });
 
+async function cargarResponsablesFiltro() {
+    const resultado = await listarTodosLosResponsables();
+
+    if (resultado.ok) {
+        responsablesFiltro.value = resultado.data ?? [];
+    }
+}
+
 onMounted(() => {
     marcarCambiosPendientes(hayCambiosSinGuardar());
+    cargarResponsablesFiltro();
     cargarListado();
 });
 
@@ -224,7 +244,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <main class="unidades-panel">
+    <main class="unidades-panel solicitudes-panel">
         <header class="unidades-encabezado">
             <h1 class="unidades-titulo">Solicitudes</h1>
             <button
@@ -276,6 +296,25 @@ onUnmounted(() => {
                     <option value="pendiente">Pendiente</option>
                     <option value="en_proceso">En proceso</option>
                     <option value="cerrada">Cerrada</option>
+                </select>
+            </label>
+            <label for="filtro-responsable-solicitud">
+                <span class="unidades-etiqueta">Responsable</span>
+                <select
+                    id="filtro-responsable-solicitud"
+                    v-model="filtroResponsable"
+                    :disabled="listadoDeshabilitado"
+                    @change="cambiarFiltro"
+                >
+                    <option value="todos">Todos</option>
+                    <option value="sin_asignar">Sin asignar</option>
+                    <option
+                        v-for="responsable in responsablesFiltro"
+                        :key="responsable.id"
+                        :value="String(responsable.id)"
+                    >
+                        {{ etiquetaResponsable(responsable) }}
+                    </option>
                 </select>
             </label>
         </div>

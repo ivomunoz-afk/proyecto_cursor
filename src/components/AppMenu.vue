@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { Link, usePage } from '@inertiajs/vue3';
+import { rutasInternas, seccionDeRuta } from '../rutas.js';
 
 const props = defineProps({
     abierto: {
@@ -13,24 +14,10 @@ const emit = defineEmits(['cerrar']);
 
 const page = usePage();
 
-const opciones = [
-    { href: '/', etiqueta: 'Inicio', seccion: 'inicio' },
-    { href: '/unidades', etiqueta: 'Unidades', seccion: 'unidades' },
-    { href: '/solicitudes', etiqueta: 'Solicitudes', seccion: 'solicitudes' },
-];
-
 const seccionActual = computed(() => {
     const ruta = page.url.split('?')[0];
 
-    if (ruta === '/unidades' || ruta.startsWith('/unidades/')) {
-        return 'unidades';
-    }
-
-    if (ruta === '/solicitudes' || ruta.startsWith('/solicitudes/')) {
-        return 'solicitudes';
-    }
-
-    return 'inicio';
+    return seccionDeRuta(ruta);
 });
 
 function esActual(seccion) {
@@ -51,7 +38,7 @@ function alSeleccionar() {
     >
         <p class="app-menu-nombre">Gestión de Solicitudes</p>
         <ul class="app-menu-lista">
-            <li v-for="opcion in opciones" :key="opcion.href">
+            <li v-for="opcion in rutasInternas" :key="opcion.href">
                 <Link
                     :href="opcion.href"
                     class="app-menu-enlace"

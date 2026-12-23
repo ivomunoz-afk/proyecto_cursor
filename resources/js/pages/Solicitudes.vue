@@ -28,6 +28,7 @@ const consulta = computed(() => consultaListado(page.url.split('?')[1] ?? ''));
         <SolicitudesPanel
             v-else
             :estado-inicial="consulta.estado"
+            :responsable-inicial="consulta.responsable"
             :pagina-inicial="consulta.page"
             :por-pagina-inicial="consulta.perPage"
         />

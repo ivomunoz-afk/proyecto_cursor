@@ -97,11 +97,13 @@ it('SU5 exposes solicitud fields and the associated unidad', function () {
         'cantidad' => null,
         'estado' => 'pendiente',
         'folio' => 'SOL-000001',
+        'fecha_solicitud' => '2026-12-22T13:00:00.000000Z',
     ]);
     $solicitud->id = 1;
     $solicitud->created_at = Carbon::parse('2026-12-22T13:00:00.000000Z');
     $solicitud->updated_at = Carbon::parse('2026-12-22T13:00:00.000000Z');
     $solicitud->setRelation('unidad', $unidad);
+    $solicitud->setRelation('responsable', null);
 
     $data = (new SolicitudResource($solicitud))->resolve(Request::create('/api/solicitudes/1'));
 
@@ -114,14 +116,32 @@ it('SU5 exposes solicitud fields and the associated unidad', function () {
         'cantidad',
         'estado',
         'folio',
+        'fecha_solicitud',
+        'responsable_id',
         'unidad',
+        'responsable',
         'created_at',
         'updated_at',
     ])
         ->and($data['folio'])->toBe('SOL-000001')
+        ->and($data['fecha_solicitud'])->not->toBeNull()
+        ->and(Carbon::parse($data['fecha_solicitud'])->equalTo(Carbon::parse('2026-12-22T13:00:00.000000Z')))->toBeTrue()
         ->and($data['unidad'])->toBe([
             'id' => 7,
             'codigo' => 'ADM-01',
             'nombre' => 'Mesa de entrada',
-        ]);
+        ])
+        ->and($data['responsable'])->toBeNull();
+});
+
+it('SU15 keeps fecha_solicitud out of the create validation rules', function () {
+    $request = normalizarAltaSolicitud([
+        'unidad_id' => 1,
+        'tipo' => 'mantenimiento',
+        'titulo' => 'Cambio de luminaria',
+        'descripcion' => 'Reemplazar tubo del pasillo',
+        'fecha_solicitud' => '2020-01-01T00:00:00.000000Z',
+    ]);
+
+    expect($request->rules())->not->toHaveKey('fecha_solicitud');
 });

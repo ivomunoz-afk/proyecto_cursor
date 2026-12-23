@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Actions\AsignarResponsableSolicitud;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\IndexSolicitudRequest;
 use App\Http\Requests\StoreSolicitudRequest;
 use App\Http\Requests\UpdateSolicitudEstadoRequest;
+use App\Http\Requests\UpdateSolicitudResponsableRequest;
 use App\Http\Resources\SolicitudResource;
 use App\Models\Solicitud;
 use Illuminate\Http\JsonResponse;
@@ -17,14 +19,24 @@ class SolicitudController extends Controller
     {
         $datos = $request->validated();
         $estado = $datos['estado'] ?? 'todas';
+        $responsable = $datos['responsable'] ?? 'todos';
         $pagina = (int) ($datos['page'] ?? 1);
         $porPagina = (int) ($datos['per_page'] ?? 10);
 
         $consulta = Solicitud::query()
-            ->with('unidad')
+            ->with(['unidad', 'responsable'])
             ->when($estado !== 'todas', function ($query) use ($estado): void {
                 $query->where('estado', $estado);
             })
+            ->when($responsable === 'sin_asignar', function ($query): void {
+                $query->whereNull('responsable_id');
+            })
+            ->when(
+                $responsable !== 'todos' && $responsable !== 'sin_asignar',
+                function ($query) use ($responsable): void {
+                    $query->where('responsable_id', (int) $responsable);
+                },
+            )
             ->orderByDesc('id');
 
         $resultado = $consulta->paginate(
@@ -57,13 +69,14 @@ class SolicitudController extends Controller
                 'cantidad' => $tipo === Solicitud::TIPO_INSUMOS ? $datos['cantidad'] : null,
                 'estado' => Solicitud::ESTADO_PENDIENTE,
                 'folio' => 'TMP-'.uniqid(),
+                'fecha_solicitud' => now(),
             ]);
 
             $solicitud->update([
                 'folio' => Solicitud::folioPara($solicitud->id),
             ]);
 
-            return $solicitud->refresh()->load('unidad');
+            return $solicitud->refresh()->load(['unidad', 'responsable']);
         });
 
         return response()->json([
@@ -108,7 +121,32 @@ class SolicitudController extends Controller
         ]);
 
         return response()->json([
-            'data' => (new SolicitudResource($registro->refresh()->load('unidad')))->resolve(),
+            'data' => (new SolicitudResource($registro->refresh()->load(['unidad', 'responsable'])))->resolve(),
+        ]);
+    }
+
+    public function updateResponsable(
+        UpdateSolicitudResponsableRequest $request,
+        string $solicitud,
+        AsignarResponsableSolicitud $asignar,
+    ): JsonResponse {
+        $registro = Solicitud::buscar($solicitud);
+
+        if ($registro === null) {
+            return $this->solicitudNoEncontrada();
+        }
+
+        $resultado = $asignar->ejecutar($registro, $request->integer('responsable_id'));
+
+        if ($resultado['ok'] === false) {
+            return response()->json([
+                'message' => 'Los datos enviados no son válidos.',
+                'errors' => $resultado['errors'],
+            ], 422);
+        }
+
+        return response()->json([
+            'data' => (new SolicitudResource($resultado['solicitud']))->resolve(),
         ]);
     }
 

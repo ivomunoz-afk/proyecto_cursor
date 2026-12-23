@@ -25,10 +25,17 @@ class SolicitudResource extends JsonResource
             'cantidad' => $this->cantidad,
             'estado' => $this->estado,
             'folio' => $this->folio,
+            'fecha_solicitud' => $this->fecha_solicitud,
+            'responsable_id' => $this->responsable_id,
             'unidad' => [
                 'id' => $this->unidad->id,
                 'codigo' => $this->unidad->codigo,
                 'nombre' => $this->unidad->nombre,
+            ],
+            'responsable' => $this->responsable === null ? null : [
+                'id' => $this->responsable->id,
+                'nombre' => $this->responsable->nombre,
+                'activo' => $this->responsable->activo,
             ],
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,

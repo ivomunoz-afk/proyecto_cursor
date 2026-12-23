@@ -18,8 +18,10 @@ it('H3 resolves the home named route to /', function () {
     $this->get(route('home'))->assertOk();
 });
 
-it('II5 opens the three module routes', function () {
+it('II5 opens the module routes', function () {
     $this->get('/')->assertOk();
     $this->get('/unidades')->assertOk();
     $this->get('/solicitudes')->assertOk();
+    $this->get('/responsables')->assertOk();
+    $this->get('/historial')->assertOk();
 });

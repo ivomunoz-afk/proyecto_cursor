@@ -2,6 +2,7 @@
 
 use App\Models\Solicitud;
 use App\Models\Unidad;
+use Illuminate\Support\Carbon;
 
 function crearUnidadParaSolicitud(string $codigo = 'ADM-01', bool $activa = true): Unidad
 {
@@ -31,10 +32,39 @@ it('S1 creates a solicitud and recovers it after a new request', function () {
         ->assertJsonPath('data.descripcion', 'Reemplazar tubo del pasillo')
         ->json('data');
 
+    expect($creada['fecha_solicitud'])->toBeString()->not->toBeEmpty();
+
+    $persistida = Solicitud::query()->find($creada['id']);
+
+    expect($persistida?->fecha_solicitud)->not->toBeNull()
+        ->and($persistida?->titulo)->toBe('Cambio de luminaria');
+
     $this->getJson('/api/solicitudes/'.$creada['id'])
         ->assertOk()
         ->assertJsonPath('data.id', $creada['id'])
-        ->assertJsonPath('data.folio', $creada['folio']);
+        ->assertJsonPath('data.folio', $creada['folio'])
+        ->assertJsonPath('data.fecha_solicitud', $creada['fecha_solicitud']);
+});
+
+it('C1 persists a trimmed mantenimiento solicitud with fecha_solicitud assigned by Laravel', function () {
+    Carbon::setTestNow('2026-12-22 15:30:00');
+    $unidad = crearUnidadParaSolicitud();
+
+    $creada = $this->postJson('/api/solicitudes', payloadSolicitud($unidad))
+        ->assertCreated()
+        ->assertJsonPath('data.titulo', 'Cambio de luminaria')
+        ->assertJsonPath('data.descripcion', 'Reemplazar tubo del pasillo')
+        ->assertJsonPath('data.cantidad', null)
+        ->assertJsonPath('data.estado', 'pendiente')
+        ->json('data');
+
+    $persistida = Solicitud::query()->find($creada['id']);
+
+    expect($persistida)->not->toBeNull()
+        ->and($persistida?->fecha_solicitud?->equalTo(Carbon::parse('2026-12-22 15:30:00')))->toBeTrue()
+        ->and($creada['fecha_solicitud'])->toBe($persistida?->fecha_solicitud?->toJSON());
+
+    Carbon::setTestNow();
 });
 
 it('S2 rejects a missing or inactive unidad', function () {
@@ -91,20 +121,30 @@ it('S3 validates cantidad according to tipo', function () {
         ->assertJsonPath('data.cantidad', null);
 });
 
-it('S4 generates folio and pendiente state and ignores id estado and folio on create', function () {
+it('S4 generates folio pendiente state and fecha_solicitud and ignores those values on create', function () {
+    Carbon::setTestNow('2026-12-22 16:00:00');
     $unidad = crearUnidadParaSolicitud();
 
-    $this->postJson('/api/solicitudes', payloadSolicitud($unidad, [
+    $creada = $this->postJson('/api/solicitudes', payloadSolicitud($unidad, [
         'id' => 88,
         'estado' => 'cerrada',
         'folio' => 'SOL-999999',
+        'fecha_solicitud' => '2020-01-01T00:00:00.000000Z',
     ]))
         ->assertCreated()
         ->assertJsonPath('data.estado', 'pendiente')
         ->assertJsonPath('data.folio', 'SOL-000001')
-        ->assertJsonPath('data.id', 1);
+        ->assertJsonPath('data.id', 1)
+        ->json('data');
 
-    expect(Solicitud::query()->count())->toBe(1);
+    $persistida = Solicitud::query()->find(1);
+
+    expect(Solicitud::query()->count())->toBe(1)
+        ->and($persistida?->fecha_solicitud?->equalTo(Carbon::parse('2026-12-22 16:00:00')))->toBeTrue()
+        ->and($creada['fecha_solicitud'])->toBe($persistida?->fecha_solicitud?->toJSON())
+        ->and($creada['fecha_solicitud'])->not->toBe('2020-01-01T00:00:00.000000Z');
+
+    Carbon::setTestNow();
 });
 
 it('S5 shows the solicitud with the associated unidad', function () {
@@ -114,16 +154,21 @@ it('S5 shows the solicitud with the associated unidad', function () {
         ->assertCreated()
         ->json('data.id');
 
-    $this->getJson('/api/solicitudes/'.$id)
+    $detalle = $this->getJson('/api/solicitudes/'.$id)
         ->assertOk()
         ->assertJsonPath('data.unidad.id', $unidad->id)
         ->assertJsonPath('data.unidad.codigo', 'ADM-01')
-        ->assertJsonPath('data.unidad.nombre', 'Mesa de entrada');
+        ->assertJsonPath('data.unidad.nombre', 'Mesa de entrada')
+        ->json('data');
+
+    expect($detalle['fecha_solicitud'])->toBeString()->not->toBeEmpty();
 });
 
 it('S6 accepts only the allowed state transitions', function () {
     $unidad = crearUnidadParaSolicitud();
-    $id = $this->postJson('/api/solicitudes', payloadSolicitud($unidad))->json('data.id');
+    $creada = $this->postJson('/api/solicitudes', payloadSolicitud($unidad))->json('data');
+    $id = $creada['id'];
+    $fechaSolicitud = $creada['fecha_solicitud'];
 
     $this->patchJson('/api/solicitudes/'.$id.'/estado', ['estado' => 'cerrada'])
         ->assertUnprocessable()
@@ -135,14 +180,16 @@ it('S6 accepts only the allowed state transitions', function () {
 
     $this->patchJson('/api/solicitudes/'.$id.'/estado', ['estado' => 'en_proceso'])
         ->assertOk()
-        ->assertJsonPath('data.estado', 'en_proceso');
+        ->assertJsonPath('data.estado', 'en_proceso')
+        ->assertJsonPath('data.fecha_solicitud', $fechaSolicitud);
 
     $this->patchJson('/api/solicitudes/'.$id.'/estado', ['estado' => 'pendiente'])
         ->assertUnprocessable();
 
     $this->patchJson('/api/solicitudes/'.$id.'/estado', ['estado' => 'cerrada'])
         ->assertOk()
-        ->assertJsonPath('data.estado', 'cerrada');
+        ->assertJsonPath('data.estado', 'cerrada')
+        ->assertJsonPath('data.fecha_solicitud', $fechaSolicitud);
 
     $this->patchJson('/api/solicitudes/'.$id.'/estado', ['estado' => 'en_proceso'])
         ->assertUnprocessable()
@@ -226,12 +273,13 @@ it('L2 lists solicitud fields and the associated unidad', function () {
     $unidad = crearUnidadParaSolicitud();
     $this->postJson('/api/solicitudes', payloadSolicitud($unidad))->assertCreated();
 
-    $this->getJson('/api/solicitudes')
+    $listado = $this->getJson('/api/solicitudes')
         ->assertOk()
         ->assertJsonPath('data.0.folio', 'SOL-000001')
         ->assertJsonPath('data.0.unidad.id', $unidad->id)
         ->assertJsonPath('data.0.unidad.codigo', 'ADM-01')
         ->assertJsonPath('data.0.unidad.nombre', 'Mesa de entrada')
+        ->assertJsonPath('data.0.responsable', null)
         ->assertJsonStructure([
             'data' => [[
                 'id',
@@ -242,12 +290,18 @@ it('L2 lists solicitud fields and the associated unidad', function () {
                 'cantidad',
                 'estado',
                 'folio',
+                'fecha_solicitud',
+                'responsable_id',
                 'unidad' => ['id', 'codigo', 'nombre'],
+                'responsable',
                 'created_at',
                 'updated_at',
             ]],
             'meta' => ['current_page', 'last_page', 'per_page', 'total'],
-        ]);
+        ])
+        ->json('data.0');
+
+    expect($listado['fecha_solicitud'])->toBeString()->not->toBeEmpty();
 });
 
 it('L4 returns the remaining solicitud on page 2', function () {
@@ -553,7 +607,8 @@ it('R1 does not edit or delete a solicitud with PUT or DELETE', function () {
     $this->getJson('/api/solicitudes/'.$creada['id'])
         ->assertOk()
         ->assertJsonPath('data.titulo', 'Cambio de luminaria')
-        ->assertJsonPath('data.folio', $creada['folio']);
+        ->assertJsonPath('data.folio', $creada['folio'])
+        ->assertJsonPath('data.fecha_solicitud', $creada['fecha_solicitud']);
 
     expect(Solicitud::query()->count())->toBe(1);
 });

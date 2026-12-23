@@ -35,8 +35,15 @@ test('IU2 Welcome does not render lists, forms or indicators', () => {
 });
 
 test('IU3 AppMenu marks Inicio as the current section on /', () => {
-    assert.match(menu, /href: '\/', etiqueta: 'Inicio', seccion: 'inicio'/);
-    assert.match(menu, /return 'inicio'/);
+    const rutas = readFileSync(
+        new URL('../../src/rutas.js', import.meta.url),
+        'utf8',
+    );
+
+    assert.match(rutas, /href: '\/', etiqueta: 'Inicio', seccion: 'inicio'/);
+    assert.match(rutas, /href: '\/responsables', etiqueta: 'Responsables'/);
+    assert.match(rutas, /href: '\/historial', etiqueta: 'Historial'/);
+    assert.match(menu, /rutasInternas/);
     assert.match(menu, /aria-current/);
     assert.match(menu, /Actual/);
 });

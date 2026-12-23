@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -16,11 +18,15 @@ use Illuminate\Support\Carbon;
  * @property int|null $cantidad
  * @property string $estado
  * @property string $folio
+ * @property Carbon|null $fecha_solicitud
+ * @property int|null $responsable_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Unidad $unidad
+ * @property-read Responsable|null $responsable
+ * @property-read Collection<int, Asignacion> $asignaciones
  */
-#[Fillable(['unidad_id', 'tipo', 'titulo', 'descripcion', 'cantidad', 'estado', 'folio'])]
+#[Fillable(['unidad_id', 'tipo', 'titulo', 'descripcion', 'cantidad', 'estado', 'folio', 'fecha_solicitud', 'responsable_id'])]
 class Solicitud extends Model
 {
     public const TIPO_MANTENIMIENTO = 'mantenimiento';
@@ -61,7 +67,7 @@ class Solicitud extends Model
             return null;
         }
 
-        return static::query()->with('unidad')->find($identificador);
+        return static::query()->with(['unidad', 'responsable'])->find($identificador);
     }
 
     public static function folioPara(int $id): string
@@ -75,6 +81,22 @@ class Solicitud extends Model
     public function unidad(): BelongsTo
     {
         return $this->belongsTo(Unidad::class);
+    }
+
+    /**
+     * @return BelongsTo<Responsable, $this>
+     */
+    public function responsable(): BelongsTo
+    {
+        return $this->belongsTo(Responsable::class);
+    }
+
+    /**
+     * @return HasMany<Asignacion, $this>
+     */
+    public function asignaciones(): HasMany
+    {
+        return $this->hasMany(Asignacion::class);
     }
 
     public function puedeTransicionarA(string $estado): bool
@@ -93,6 +115,8 @@ class Solicitud extends Model
     {
         return [
             'cantidad' => 'integer',
+            'fecha_solicitud' => 'datetime',
+            'responsable_id' => 'integer',
         ];
     }
 }
